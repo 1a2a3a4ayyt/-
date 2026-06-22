@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>工地大作战 · 铁块·黏块双威胁 · 神秘之力</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #0a1718;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .game-wrapper {
+            background: #2c3e3f;
+            padding: 20px 20px 25px;
+            border-radius: 24px;
+            box-shadow: 0 12px 0 #1d2a2b, 0 15px 25px rgba(0, 0, 0, 0.5);
+            border: 2px solid #6f8f91;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            width: 400px;
+            height: 600px;
+            border: 4px solid #6f8f91;
+            image-rendering: crisp-edges;
+            image-rendering: pixelated;
+            background: #1e2b2c;
+            cursor: none;
+            box-shadow: inset 0 0 0 2px #3e5e60;
+        }
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 18px;
+            padding: 0 6px;
+            gap: 12px;
+        }
+        .score-area {
+            background: #1e2b2c;
+            border-radius: 40px;
+            padding: 5px 15px;
+            border: 2px solid #5f7a7c;
+            box-shadow: inset 0 -2px 0 #2e4648;
+            display: flex;
+            gap: 20px;
+        }
+        .score-board,
+        .highscore-board {
+            color: #b3ffb3;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 0 0 4px #90ee90;
+            font-family: monospace;
+        }
+        .highscore-board {
+            color: #f5e56b;
+            border-left: 2px solid #5f7a7c;
+            padding-left: 18px;
+        }
+        button {
+            background: #4a6a6c;
+            border: none;
+            color: #e0f2e0;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 6px 22px;
+            border-radius: 40px;
+            border-bottom: 4px solid #2b4547;
+            border-right: 2px solid #2b4547;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: 0.05s linear;
+            box-shadow: 0 2px 0 #1b2f30;
+        }
+        button:hover {
+            background: #527e80;
+            border-bottom-width: 2px;
+            transform: translateY(2px);
+            box-shadow: 0 0 0 #1b2f30;
+        }
+        button:active {
+            background: #3b5e60;
+            border-bottom-width: 1px;
+            transform: translateY(3px);
+        }
+        .tip {
+            color: #9ec7c9;
+            font-size: 13px;
+            margin-top: 14px;
+            text-align: center;
+            border-top: 2px solid #3f5b5d;
+            padding-top: 10px;
+            font-weight: normal;
+        }
+        .tip kbd {
+            background: #1e2b2c;
+            color: #e0ffc0;
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid #7daaaa;
+            margin: 0 2px;
+        }
+        .shield-indicator {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            background: #e0d68a;
+            border: 2px solid #ffffc0;
+            margin-left: 8px;
+            vertical-align: middle;
+            box-shadow: 0 0 0 1px #1e2b2c;
+            border-radius: 2px;
+        }
+        .gold-shield-indicator {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            background: #f5b642;
+            border: 2px solid #ffea90;
+            margin-left: 8px;
+            vertical-align: middle;
+            border-radius: 2px;
+            box-shadow: 0 0 4px gold;
+        }
+        .game-title {
+            color: #f5e6d3;
+            text-align: center;
+            margin-top: -8px;
+            margin-bottom: 8px;
+            font-size: 22px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 3px 3px 0 #3b5e5e;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <div class="game-title">🧱 铁块·黏块 · 神秘问号</div>
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        <div class="info-panel">
+            <div class="score-area">
+                <div class="score-board" id="scoreDisplay">0000</div>
+                <div class="highscore-board" id="highScoreDisplay">🏆 最高 0000</div>
+            </div>
+            <button id="resetButton">🔄 新游戏</button>
+        </div>
+        <div class="tip">
+            🖱️ 鼠标移动 · <kbd>←</kbd> <kbd>→</kbd> 键盘 · <kbd>R</kbd> 重开
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+
+            const CANVAS_W = 400,
+                CANVAS_H = 600;
+            const PLAYER_SIZE = 20;
+            const PLAYER_FIXED_Y = 560;
+            const ITEM_SIZE = 20;
+
+            const BASE_NORMAL_SPEED = 2.4;
+            const BASE_CEMENT_SPEED = 5.2;
+            const BASE_IRON_SPEED = 5.2;
+
+            // ---------- 初始生成速率 ----------
+            let NORMAL_SPAWN_RATE = 22;
+            let CEMENT_SPAWN_RATE = 95;
+            let IRON_SPAWN_RATE = 820;
+            let STICKY_SPAWN_RATE = 780;
+            let SHIELD_SPAWN_RATE = 80;
+            let POWERUP_SPAWN_RATE = 110;
+
+            const MYSTERY_SPAWN_BASE_RATE = 2200;
+            let MYSTERY_SPAWN_RATE = MYSTERY_SPAWN_BASE_RATE;
+            const MIN_MYSTERY_SPAWN = 1100;
+
+            const MIN_NORMAL_SPAWN = 11;
+            const MIN_CEMENT_SPAWN = 52;
+            const MIN_IRON_SPAWN = 540;
+            const MIN_STICKY_SPAWN = 540;
+            const MIN_SHIELD_SPAWN = 60;
+            const MIN_POWERUP_SPAWN = 85;
+            const MAX_SPEED_FACTOR = 1.72;
+            const DIFFICULTY_STEP_SCORE = 200;
+            const SLOW_DURATION_FRAMES = 120;
+
+            // 金身维持 5 秒（300 帧）
+            const GOLD_SHIELD_DURATION_FRAMES = 300;
+
+            // 黏块减速系数：20%（移速保留20%，减速80%）
+            const STICKY_MOVE_FACTOR = 0.20;
+
+            const STICKY_DEBUFF_DURATION = 180;
+            const BASE_PLAYER_SPEED = 6;
+
+            // ---------- 全局状态 ----------
+            let playerX = 190;
+            let bricks = [];
+            let shields = [];
+            let powerups = [];
+            let mysteries = [];
+            let goldenShields = [];
+            let score = 0;
+            let highScore = 0;
+            let gameOver = false;
+            let shieldActive = false;
+            let goldShieldFrames = 0;
+            let frameCount = 0;
+            let slowMotionFrames = 0;
+            let stickyDebuffFrames = 0;
+
+            let leftPressed = false;
+            let rightPressed = false;
+            let currentSpeedFactor = 1.0;
+
+            let mouseActive = false;
+            let mouseX = 0;
+
+            // ---------- 独立计数器 ----------
+            let normalCounter = 0;
+            let cementCounter = 0;
+            let ironCounter = 0;
+            let stickyCounter = 0;
+            let shieldCounter = 0;
+            let powerupCounter = 0;
+            let mysteryCounter = 0;
+            let goldenShieldCounter = 0;
+
+            // ---------- 高分数 ----------
+            function loadHighScore() {
+                const saved = localStorage.getItem('workerHighScore_v14');
+                if (saved !== null && !isNaN(parseInt(saved))) {
+                    highScore = parseInt(saved);
+                } else {
+                    highScore = 0;
+                }
+                updateHighScoreDisplay();
+            }
+
+            function saveHighScore() {
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('workerHighScore_v14', highScore);
+                    updateHighScoreDisplay();
+                }
+            }
+
+            function updateHighScoreDisplay() {
+                const highEl = document.getElementById('highScoreDisplay');
+                let str = String(highScore);
+                while (str.length < 4) str = '0' + str;
+                highEl.innerHTML = `🏆 最高 ${str}`;
+            }
+
+            function updateScoreDisplay() {
+                const scoreEl = document.getElementById('scoreDisplay');
+                let scoreStr = String(score);
+                while (scoreStr.length < 4) scoreStr = '0' + scoreStr;
+                let iconHtml = '';
+                if (goldShieldFrames > 0) {
+                    iconHtml = '<span class="gold-shield-indicator" style="display:inline-block;"></span>';
+                } else if (shieldActive) {
+                    iconHtml = '<span class="shield-indicator"></span>';
+                }
+                scoreEl.innerHTML = scoreStr + iconHtml;
+                saveHighScore();
+            }
+
+            function addScore(amount) {
+                if (gameOver) return;
+                score += amount;
+                if (score < 0) score = 0;
+                updateScoreDisplay();
+                updateDynamicDifficulty();
+            }
+
+            function clearEnemiesOnly() {
+                if (gameOver) return;
+                bricks = [];
+            }
+
+            // ---------- 动态难度 ----------
+            function updateDynamicDifficulty() {
+                let steps = Math.floor(score / DIFFICULTY_STEP_SCORE);
+                let factor = 1.0 + (steps * 0.045);
+                if (factor > MAX_SPEED_FACTOR) factor = MAX_SPEED_FACTOR;
+                currentSpeedFactor = factor;
+
+                let newNormal = 22 - Math.floor(score / 180);
+                if (newNormal < MIN_NORMAL_SPAWN) newNormal = MIN_NORMAL_SPAWN;
+                NORMAL_SPAWN_RATE = newNormal;
+
+                let newCement = 95 - Math.floor(score / 220) * 2;
+                if (newCement < MIN_CEMENT_SPAWN) newCement = MIN_CEMENT_SPAWN;
+                CEMENT_SPAWN_RATE = newCement;
+
+                let newIron = 820 - Math.floor(score / 260) * 3;
+                if (newIron < MIN_IRON_SPAWN) newIron = MIN_IRON_SPAWN;
+                IRON_SPAWN_RATE = newIron;
+
+                let newSticky = 780 - Math.floor(score / 260) * 3;
+                if (newSticky < MIN_STICKY_SPAWN) newSticky = MIN_STICKY_SPAWN;
+                STICKY_SPAWN_RATE = newSticky;
+
+                let newShield = 80 - Math.floor(score / 400);
+                if (newShield < MIN_SHIELD_SPAWN) newShield = MIN_SHIELD_SPAWN;
+                SHIELD_SPAWN_RATE = newShield;
+
+                let newPower = 110 - Math.floor(score / 450);
+                if (newPower < MIN_POWERUP_SPAWN) newPower = MIN_POWERUP_SPAWN;
+                POWERUP_SPAWN_RATE = newPower;
+
+                let mysteryRaw = MYSTERY_SPAWN_BASE_RATE - Math.floor(score / 2000) * 40;
+                if (mysteryRaw < MIN_MYSTERY_SPAWN) mysteryRaw = MIN_MYSTERY_SPAWN;
+                MYSTERY_SPAWN_RATE = Math.floor(mysteryRaw);
+            }
+
+            // ---------- 重置 ----------
+            function resetGame() {
+                gameOver = false;
+                bricks = [];
+                shields = [];
+                powerups = [];
+                mysteries = [];
+                goldenShields = [];
+                playerX = 190;
+                score = 0;
+                frameCount = 0;
+                shieldActive = false;
+                goldShieldFrames = 0;
+                slowMotionFrames = 0;
+                stickyDebuffFrames = 0;
+                leftPressed = false;
+                rightPressed = false;
+                currentSpeedFactor = 1.0;
+                NORMAL_SPAWN_RATE = 22;
+                CEMENT_SPAWN_RATE = 95;
+                IRON_SPAWN_RATE = 820;
+                STICKY_SPAWN_RATE = 780;
+                SHIELD_SPAWN_RATE = 80;
+                POWERUP_SPAWN_RATE = 110;
+                MYSTERY_SPAWN_RATE = MYSTERY_SPAWN_BASE_RATE;
+                mouseActive = false;
+                normalCounter = 0;
+                cementCounter = 0;
+                ironCounter = 0;
+                stickyCounter = 0;
+                shieldCounter = 0;
+                powerupCounter = 0;
+                mysteryCounter = 0;
+                goldenShieldCounter = 0;
+                updateScoreDisplay();
+                updateHighScoreDisplay();
+            }
+
+            // ---------- 绘制函数 ----------
+            function drawMysteryBlock(x, y) {
+                const size = ITEM_SIZE;
+                ctx.fillStyle = '#c6a15b';
+                ctx.fillRect(x, y, size, size);
+                ctx.fillStyle = '#e5b83c';
+                ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+                ctx.fillStyle = '#8b5a2b';
+                ctx.fillRect(x, y, size, 2);
+                ctx.fillRect(x, y + size - 2, size, 2);
+                ctx.fillRect(x, y, 2, size);
+                ctx.fillRect(x + size - 2, y, 2, size);
+                ctx.fillStyle = '#f9d659';
+                ctx.fillRect(x + 4, y + 4, size - 8, 2);
+                ctx.font = `bold ${Math.floor(size * 0.7)}px "Courier New", monospace`;
+                ctx.fillStyle = '#2c2c2c';
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("?", x + size / 2 + 1, y + size / 2 + 1);
+                ctx.fillStyle = '#fcf4a9';
+                ctx.fillText("?", x + size / 2, y + size / 2);
+                const flicker = Math.sin(Date.now() * 0.01) * 0.2 + 0.4;
+                ctx.fillStyle = `rgba(255, 235, 120, ${flicker * 0.5})`;
+                ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+                ctx.fillStyle = `rgba(255, 200, 60, 0.3)`;
+                ctx.fillRect(x, y, size, size);
+                ctx.textAlign = "left";
+                ctx.textBaseline = "alphabetic";
+            }
+
+            function drawIronBlock(x, y) {
+                const size = ITEM_SIZE;
+                ctx.fillStyle = '#c0cbd6';
+                ctx.fillRect(x, y, size, size);
+                ctx.fillStyle = '#9aaebf';
+                ctx.fillRect(x, y + size - 3, size, 3);
+                ctx.fillRect(x + size - 3, y, 3, size);
+                ctx.fillStyle = '#eaf2f9';
+                ctx.fillRect(x + 1, y + 1, size - 2, 2);
+                ctx.fillRect(x + 1, y + 1, 2, size - 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x + 2, y + 2, 2, 2);
+                ctx.fillStyle = '#7d8d9c';
+                ctx.fillRect(x + 4, y + 6, size - 8, 2);
+                ctx.fillRect(x + 6, y + 12, size - 12, 2);
+                ctx.fillStyle = '#b2c3d1';
+                ctx.fillRect(x + 10, y + 16, 5, 2);
+                ctx.fillStyle = '#eef4fa';
+                ctx.fillRect(x + 8, y + 8, 3, 3);
+                ctx.fillStyle = '#a3b4c2';
+                ctx.fillRect(x + 8, y + 8, 1, 1);
+            }
+
+            function drawStickyBlock(x, y) {
+                const size = ITEM_SIZE;
+                ctx.fillStyle = '#6b8c42';
+                ctx.fillRect(x, y, size, size);
+                ctx.fillStyle = '#8abf5e';
+                ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+                ctx.fillStyle = '#3b5e1a';
+                ctx.fillRect(x, y + size - 3, size, 3);
+                ctx.fillRect(x + size - 3, y, 3, size);
+                ctx.fillRect(x, y, size, 2);
+                ctx.fillRect(x, y, 2, size);
+                ctx.fillStyle = '#b8e07a';
+                ctx.fillRect(x + 5, y + 8, 3, 3);
+                ctx.fillRect(x + 12, y + 5, 2, 4);
+                ctx.fillRect(x + 7, y + 14, 4, 2);
+                ctx.fillStyle = '#4c7328';
+                ctx.fillRect(x + 14, y + 12, 2, 3);
+                ctx.fillRect(x + 3, y + 15, 2, 2);
+                ctx.fillStyle = `rgba(210, 250, 140, 0.6)`;
+                ctx.fillRect(x + 8, y + 9, 3, 2);
+            }
+
+            function drawNormalBrick(x, y) {
+                ctx.fillStyle = '#c04c3c';
+                ctx.fillRect(x, y, ITEM_SIZE, ITEM_SIZE);
+                ctx.fillStyle = '#8a3324';
+                ctx.fillRect(x, y + 5, ITEM_SIZE, 2);
+                ctx.fillRect(x, y + 12, ITEM_SIZE, 2);
+                ctx.fillStyle = '#a04530';
+                ctx.fillRect(x + 4, y, 2, ITEM_SIZE);
+                ctx.fillRect(x + 14, y, 2, ITEM_SIZE);
+                ctx.fillStyle = '#632416';
+                ctx.fillRect(x, y, ITEM_SIZE, 2);
+                ctx.fillRect(x, y + ITEM_SIZE - 2, ITEM_SIZE, 2);
+                ctx.fillRect(x, y, 2, ITEM_SIZE);
+                ctx.fillRect(x + ITEM_SIZE - 2, y, 2, ITEM_SIZE);
+            }
+
+            function drawCementBrick(x, y) {
+                ctx.fillStyle = '#6a6f72';
+                ctx.fillRect(x, y, ITEM_SIZE, ITEM_SIZE);
+                ctx.fillStyle = '#4e5357';
+                for (let i = 0; i < 14; i++) {
+                    ctx.fillRect(x + 2 + (i * 3) % 16, y + 4 + (i * 2) % 14, 2, 2);
+                }
+                ctx.fillStyle = '#8a8f94';
+                ctx.fillRect(x + 5, y + 10, 4, 2);
+                ctx.fillRect(x + 12, y + 5, 3, 3);
+                ctx.fillStyle = '#373b3e';
+                ctx.fillRect(x + 4, y + 14, 8, 1);
+                ctx.fillRect(x + 14, y + 7, 2, 6);
+                ctx.fillRect(x + 8, y + 2, 2, 4);
+                ctx.fillStyle = '#2d2f31';
+                ctx.fillRect(x, y, ITEM_SIZE, 1);
+                ctx.fillRect(x, y + ITEM_SIZE - 1, ITEM_SIZE, 1);
+                ctx.fillRect(x, y, 1, ITEM_SIZE);
+                ctx.fillRect(x + ITEM_SIZE - 1, y, 1, ITEM_SIZE);
+                ctx.fillStyle = '#c2653a';
+                ctx.globalAlpha = 0.8;
+                ctx.fillRect(x + 3, y + 17, 6, 2);
+                ctx.fillRect(x + 12, y + 17, 6, 2);
+                ctx.globalAlpha = 1;
+            }
+
+            function drawRealisticShield(x, y) {
+                const cx = x + ITEM_SIZE / 2;
+                const cy = y + ITEM_SIZE / 2;
+                const w = 18,
+                    h = 20;
+                const left = cx - w / 2;
+                const top = cy - h / 2 + 1;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(left + 2, top);
+                ctx.lineTo(left + w - 2, top);
+                ctx.quadraticCurveTo(left + w, top + 2, left + w, top + 6);
+                ctx.quadraticCurveTo(left + w, top + h - 6, left + w - 3, top + h - 2);
+                ctx.quadraticCurveTo(left + w / 2, top + h + 1, left + 3, top + h - 2);
+                ctx.quadraticCurveTo(left, top + h - 6, left, top + 6);
+                ctx.quadraticCurveTo(left, top + 2, left + 2, top);
+                ctx.closePath();
+                const grad = ctx.createLinearGradient(left, top, left + w, top + h);
+                grad.addColorStop(0, '#e2e8f0');
+                grad.addColorStop(0.3, '#b9c4d4');
+                grad.addColorStop(0.7, '#8f9eb3');
+                grad.addColorStop(1, '#6b7c94');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = '#d4c97a';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.fillStyle = '#e9c468';
+                ctx.fillRect(left + w / 2 - 2, top + 4, 4, h - 8);
+                ctx.fillRect(left + 4, top + h / 2 - 2, w - 8, 4);
+                ctx.fillStyle = '#ffdf7a';
+                ctx.fillRect(left + w / 2 - 1, top + h / 2 - 1, 2, 2);
+                ctx.fillStyle = '#b5974b';
+                ctx.fillRect(left + 3, top + 3, 2, 2);
+                ctx.fillRect(left + w - 5, top + 3, 2, 2);
+                ctx.fillRect(left + 3, top + h - 6, 2, 2);
+                ctx.fillRect(left + w - 5, top + h - 6, 2, 2);
+                const glow = Math.sin(Date.now() * 0.008) * 0.2 + 0.3;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 10, 11, 0, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 235, 120, ${glow * 0.3})`;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawGoldenShield(x, y) {
+                const cx = x + ITEM_SIZE / 2;
+                const cy = y + ITEM_SIZE / 2;
+                const w = 18,
+                    h = 20;
+                const left = cx - w / 2;
+                const top = cy - h / 2 + 1;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(left + 2, top);
+                ctx.lineTo(left + w - 2, top);
+                ctx.quadraticCurveTo(left + w, top + 2, left + w, top + 6);
+                ctx.quadraticCurveTo(left + w, top + h - 6, left + w - 3, top + h - 2);
+                ctx.quadraticCurveTo(left + w / 2, top + h + 1, left + 3, top + h - 2);
+                ctx.quadraticCurveTo(left, top + h - 6, left, top + 6);
+                ctx.quadraticCurveTo(left, top + 2, left + 2, top);
+                ctx.closePath();
+                const grad = ctx.createLinearGradient(left, top, left + w, top + h);
+                grad.addColorStop(0, '#fae68a');
+                grad.addColorStop(0.3, '#f5c842');
+                grad.addColorStop(0.7, '#dba627');
+                grad.addColorStop(1, '#b8860b');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = '#e8c84a';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+                ctx.fillStyle = '#f0d050';
+                ctx.fillRect(left + w / 2 - 2, top + 4, 4, h - 8);
+                ctx.fillRect(left + 4, top + h / 2 - 2, w - 8, 4);
+                ctx.fillStyle = '#ffea80';
+                ctx.fillRect(left + w / 2 - 1, top + h / 2 - 1, 2, 2);
+                ctx.fillStyle = '#c49020';
+                ctx.fillRect(left + 3, top + 3, 2, 2);
+                ctx.fillRect(left + w - 5, top + 3, 2, 2);
+                ctx.fillRect(left + 3, top + h - 6, 2, 2);
+                ctx.fillRect(left + w - 5, top + h - 6, 2, 2);
+                const glow = Math.sin(Date.now() * 0.009 + 1.2) * 0.25 + 0.4;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 11, 12, 0, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 215, 0, ${glow * 0.35})`;
+                ctx.fill();
+                ctx.fillStyle = `rgba(255, 240, 150, ${0.2 + Math.sin(Date.now() * 0.015) * 0.15})`;
+                for (let i = 0; i < 4; i++) {
+                    const ang = i * Math.PI / 2 + Date.now() * 0.002;
+                    const dx = Math.cos(ang) * 8;
+                    const dy = Math.sin(ang) * 8;
+                    ctx.fillRect(cx + dx - 1.5, cy + dy - 1.5, 3, 3);
+                }
+                ctx.restore();
+            }
+
+            function drawStar(x, y) {
+                const cx = x + 10,
+                    cy = y + 10;
+                ctx.save();
+                ctx.fillStyle = '#f7d44a';
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    const angle = (i * 72 - 90) * Math.PI / 180;
+                    const x1 = cx + Math.cos(angle) * 8;
+                    const y1 = cy + Math.sin(angle) * 8;
+                    const angle2 = (i * 72 + 36 - 90) * Math.PI / 180;
+                    const x2 = cx + Math.cos(angle2) * 4;
+                    const y2 = cy + Math.sin(angle2) * 4;
+                    if (i === 0) ctx.moveTo(x1, y1);
+                    else ctx.lineTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                }
+                ctx.closePath();
+                ctx.fillStyle = '#ffc857';
+                ctx.fill();
+                ctx.fillStyle = '#ff9f2e';
+                ctx.fillRect(cx - 1, cy - 1, 2, 2);
+                ctx.restore();
+            }
+
+            function drawBolt(x, y) {
+                ctx.save();
+                ctx.fillStyle = '#f5e56b';
+                ctx.beginPath();
+                ctx.moveTo(x + 12, y + 2);
+                ctx.lineTo(x + 6, y + 10);
+                ctx.lineTo(x + 10, y + 10);
+                ctx.lineTo(x + 8, y + 18);
+                ctx.lineTo(x + 14, y + 9);
+                ctx.lineTo(x + 10, y + 9);
+                ctx.fill();
+                ctx.fillStyle = '#fff0a0';
+                ctx.fillRect(x + 10, y + 4, 3, 6);
+                ctx.fillStyle = '#ffd966';
+                ctx.fillRect(x + 8, y + 12, 3, 5);
+                ctx.restore();
+            }
+
+            function drawWorker() {
+                ctx.fillStyle = '#4a7a6e';
+                ctx.fillRect(playerX, PLAYER_FIXED_Y + 8, PLAYER_SIZE, 12);
+                ctx.fillStyle = '#6d8f7a';
+                ctx.fillRect(playerX, PLAYER_FIXED_Y + 2, PLAYER_SIZE, 8);
+                ctx.fillStyle = '#e0c090';
+                ctx.fillRect(playerX + 4, PLAYER_FIXED_Y - 6, 12, 10);
+                ctx.fillStyle = '#f5d742';
+                ctx.fillRect(playerX + 2, PLAYER_FIXED_Y - 12, 16, 8);
+                ctx.fillStyle = '#c99f2e';
+                ctx.fillRect(playerX + 2, PLAYER_FIXED_Y - 12, 16, 2);
+                ctx.fillStyle = '#201010';
+                ctx.fillRect(playerX + 8, PLAYER_FIXED_Y - 2, 2, 2);
+                ctx.fillRect(playerX + 14, PLAYER_FIXED_Y - 2, 2, 2);
+                ctx.fillStyle = '#b84a3a';
+                ctx.fillRect(playerX + 10, PLAYER_FIXED_Y + 2, 4, 1);
+                ctx.fillStyle = '#e0c090';
+                ctx.fillRect(playerX - 2, PLAYER_FIXED_Y + 4, 3, 4);
+                ctx.fillRect(playerX + PLAYER_SIZE - 1, PLAYER_FIXED_Y + 4, 3, 4);
+            }
+
+            function drawShieldEffect() {
+                if (goldShieldFrames > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = '#ffcc44';
+                    ctx.lineWidth = 3.5;
+                    ctx.setLineDash([6, 8]);
+                    ctx.strokeRect(playerX - 4, PLAYER_FIXED_Y - 16, PLAYER_SIZE + 8, PLAYER_SIZE + 20);
+                    for (let i = 0; i < 5; i++) {
+                        const glow = Math.sin(Date.now() * 0.02 + i) * 0.5 + 0.5;
+                        ctx.fillStyle = `rgba(255, 215, 0, ${glow * 0.7})`;
+                        ctx.fillRect(playerX + 2 + i * 4, PLAYER_FIXED_Y - 12, 3, 4);
+                        ctx.fillRect(playerX + 2 + i * 4, PLAYER_FIXED_Y + 14, 3, 4);
+                    }
+                    ctx.setLineDash([]);
+                    ctx.restore();
+                } else if (shieldActive) {
+                    ctx.save();
+                    ctx.strokeStyle = '#ffefb0';
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([4, 6]);
+                    ctx.strokeRect(playerX - 3, PLAYER_FIXED_Y - 14, PLAYER_SIZE + 6, PLAYER_SIZE + 16);
+                    for (let i = 0; i < 3; i++) {
+                        ctx.fillStyle = `rgba(255, 235, 100, ${0.4 + Math.sin(Date.now() * 0.015 + i) * 0.2})`;
+                        ctx.fillRect(playerX + 4 + i * 6, PLAYER_FIXED_Y - 10, 3, 3);
+                    }
+                    ctx.setLineDash([]);
+                    ctx.restore();
+                }
+            }
+
+            function drawStickyDebuffIcon() {
+                if (stickyDebuffFrames > 0) {
+                    ctx.font = 'bold 16px monospace';
+                    ctx.fillStyle = '#c0ff70';
+                    ctx.fillText('🐌 操控迟钝', 8, 70);
+                    let sec = Math.ceil(stickyDebuffFrames / 60);
+                    ctx.font = '12px monospace';
+                    ctx.fillStyle = '#b0e050';
+                    ctx.fillText(`${sec}s`, 135, 70);
+                }
+            }
+
+            function drawSlowMotionEffect() {
+                if (slowMotionFrames <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = 0.2 + 0.08 * Math.sin(Date.now() * 0.01);
+                ctx.fillStyle = '#aaf0ff';
+                ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+                ctx.globalAlpha = 1;
+                ctx.font = 'bold 12px monospace';
+                ctx.fillStyle = '#b8ffff';
+                ctx.fillText(`⚡ 全场减速 ${Math.ceil(slowMotionFrames / 60)}s`, 20, 90);
+                ctx.restore();
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+                ctx.strokeStyle = '#3b534a';
+                ctx.lineWidth = 0.6;
+                for (let i = 0; i <= CANVAS_W; i += 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i, CANVAS_H);
+                    ctx.stroke();
+                }
+                for (let i = 0; i <= CANVAS_H; i += 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i);
+                    ctx.lineTo(CANVAS_W, i);
+                    ctx.stroke();
+                }
+
+                for (let b of bricks) {
+                    if (b.type === 'cement') drawCementBrick(b.x, b.y);
+                    else if (b.type === 'iron') drawIronBlock(b.x, b.y);
+                    else if (b.type === 'sticky') drawStickyBlock(b.x, b.y);
+                    else drawNormalBrick(b.x, b.y);
+                }
+                for (let s of shields) drawRealisticShield(s.x, s.y);
+                for (let gs of goldenShields) drawGoldenShield(gs.x, gs.y);
+                for (let p of powerups) {
+                    if (p.type === 'star') drawStar(p.x, p.y);
+                    else if (p.type === 'bolt') drawBolt(p.x, p.y);
+                }
+                for (let m of mysteries) drawMysteryBlock(m.x, m.y);
+
+                drawWorker();
+                drawShieldEffect();
+                drawSlowMotionEffect();
+                drawStickyDebuffIcon();
+
+                ctx.font = 'bold 20px "Courier New", monospace';
+                ctx.fillStyle = '#eeddbb';
+                ctx.fillText(`SCORE ${score}`, 14, 38);
+                if (goldShieldFrames > 0) {
+                    ctx.fillStyle = '#ffd966';
+                    ctx.fillText('✨ 金身无敌 ✨', 180, 38);
+                } else if (shieldActive) {
+                    ctx.fillStyle = '#ffe174';
+                    ctx.fillText('🛡️', 210, 40);
+                }
+
+                // ===== yyt 出品水印（右下角） =====
+                ctx.save();
+                ctx.font = '14px "Courier New", monospace';
+                ctx.fillStyle = 'rgba(180, 200, 180, 0.45)';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText('yyt 出品', CANVAS_W - 8, CANVAS_H - 6);
+                ctx.restore();
+
+                if (gameOver) {
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+                    ctx.font = '26px "Courier New", monospace';
+                    ctx.fillStyle = '#f3bc7c';
+                    ctx.shadowColor = '#5e2e1a';
+                    ctx.shadowBlur = 3;
+                    ctx.fillText('GAME OVER', 70, 280);
+                    ctx.font = '16px monospace';
+                    ctx.fillStyle = '#fbd68f';
+                    ctx.fillText('按 R 键 或 点击重置', 110, 360);
+                    ctx.fillStyle = '#ddb582';
+                    ctx.fillText(`得分: ${score}  最高: ${highScore}`, 90, 410);
+                    ctx.shadowBlur = 0;
+                }
+                updateScoreDisplay();
+            }
+
+            function getFinalSpeed(baseSpeed) {
+                let speed = baseSpeed * currentSpeedFactor;
+                if (slowMotionFrames > 0) speed *= 0.55;
+                return speed;
+            }
+
+            function getPlayerMoveSpeed() {
+                let baseSpeed = BASE_PLAYER_SPEED;
+                if (stickyDebuffFrames > 0) {
+                    baseSpeed *= STICKY_MOVE_FACTOR;
+                }
+                return baseSpeed;
+            }
+
+            function updateGame() {
+                if (gameOver) return;
+
+                if (goldShieldFrames > 0) {
+                    goldShieldFrames--;
+                    if (goldShieldFrames <= 0) updateScoreDisplay();
+                }
+                if (stickyDebuffFrames > 0) {
+                    stickyDebuffFrames--;
+                }
+
+                let moveSpeed = getPlayerMoveSpeed();
+                if (mouseActive) {
+                    let targetX = mouseX - PLAYER_SIZE / 2;
+                    targetX = Math.min(Math.max(0, targetX), CANVAS_W - PLAYER_SIZE);
+                    let delta = targetX - playerX;
+                    if (Math.abs(delta) > moveSpeed) {
+                        playerX += Math.sign(delta) * moveSpeed;
+                    } else {
+                        playerX = targetX;
+                    }
+                } else {
+                    if (leftPressed) playerX = Math.max(0, playerX - moveSpeed);
+                    if (rightPressed) playerX = Math.min(CANVAS_W - PLAYER_SIZE, playerX + moveSpeed);
+                }
+
+                if (slowMotionFrames > 0) slowMotionFrames--;
+                frameCount++;
+
+                normalCounter++;
+                cementCounter++;
+                ironCounter++;
+                stickyCounter++;
+                shieldCounter++;
+                powerupCounter++;
+                mysteryCounter++;
+                goldenShieldCounter++;
+
+                if (normalCounter >= NORMAL_SPAWN_RATE) {
+                    normalCounter = 0;
+                    bricks.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0, type: 'normal' });
+                }
+                if (cementCounter >= CEMENT_SPAWN_RATE) {
+                    cementCounter = 0;
+                    bricks.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0, type: 'cement' });
+                }
+                if (score >= 1000 && ironCounter >= IRON_SPAWN_RATE) {
+                    ironCounter = 0;
+                    bricks.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0, type: 'iron' });
+                }
+                if (score >= 1000 && stickyCounter >= STICKY_SPAWN_RATE) {
+                    stickyCounter = 0;
+                    bricks.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0, type: 'sticky' });
+                }
+                if (shieldCounter >= SHIELD_SPAWN_RATE) {
+                    shieldCounter = 0;
+                    shields.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0 });
+                }
+                if (powerupCounter >= POWERUP_SPAWN_RATE) {
+                    powerupCounter = 0;
+                    const rand = Math.random();
+                    let type = 'star';
+                    if (rand < 0.3) type = 'bolt';
+                    powerups.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0, type: type });
+                }
+                if (MYSTERY_SPAWN_RATE > 0 && mysteryCounter >= MYSTERY_SPAWN_RATE) {
+                    mysteryCounter = 0;
+                    mysteries.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0 });
+                }
+                if (score >= 2000 && goldenShieldCounter >= IRON_SPAWN_RATE) {
+                    goldenShieldCounter = 0;
+                    goldenShields.push({ x: Math.random() * (CANVAS_W - ITEM_SIZE), y: 0 });
+                }
+
+                for (let b of bricks) {
+                    let base = BASE_NORMAL_SPEED;
+                    if (b.type === 'cement') base = BASE_CEMENT_SPEED;
+                    else if (b.type === 'iron') base = BASE_IRON_SPEED;
+                    else if (b.type === 'sticky') base = BASE_IRON_SPEED;
+                    b.y += getFinalSpeed(base);
+                }
+                for (let s of shields) {
+                    let move = 2.2 * currentSpeedFactor;
+                    if (slowMotionFrames > 0) move *= 0.55;
+                    s.y += move;
+                }
+                for (let gs of goldenShields) {
+                    let move = 2.2 * currentSpeedFactor;
+                    if (slowMotionFrames > 0) move *= 0.55;
+                    gs.y += move;
+                }
+                for (let p of powerups) {
+                    let move = 2.4 * currentSpeedFactor;
+                    if (slowMotionFrames > 0) move *= 0.55;
+                    p.y += move;
+                }
+                for (let m of mysteries) {
+                    let move = 2.2 * currentSpeedFactor;
+                    if (slowMotionFrames > 0) move *= 0.55;
+                    m.y += move;
+                }
+
+                for (let i = bricks.length - 1; i >= 0; i--) {
+                    if (bricks[i].y >= CANVAS_H) {
+                        let add = 12;
+                        if (bricks[i].type === 'cement') add = 18;
+                        else if (bricks[i].type === 'iron') add = 22;
+                        else if (bricks[i].type === 'sticky') add = 8;
+                        addScore(add);
+                        bricks.splice(i, 1);
+                    }
+                }
+                for (let i = shields.length - 1; i >= 0; i--) {
+                    if (shields[i].y >= CANVAS_H) shields.splice(i, 1);
+                }
+                for (let i = goldenShields.length - 1; i >= 0; i--) {
+                    if (goldenShields[i].y >= CANVAS_H) goldenShields.splice(i, 1);
+                }
+                for (let i = powerups.length - 1; i >= 0; i--) {
+                    if (powerups[i].y >= CANVAS_H) powerups.splice(i, 1);
+                }
+                for (let i = mysteries.length - 1; i >= 0; i--) {
+                    if (mysteries[i].y >= CANVAS_H) mysteries.splice(i, 1);
+                }
+
+                for (let i = shields.length - 1; i >= 0; i--) {
+                    const s = shields[i];
+                    if (playerX < s.x + ITEM_SIZE && playerX + PLAYER_SIZE > s.x &&
+                        PLAYER_FIXED_Y - 14 < s.y + ITEM_SIZE && PLAYER_FIXED_Y + 20 > s.y) {
+                        if (goldShieldFrames <= 0 && !shieldActive) shieldActive = true;
+                        addScore(6);
+                        shields.splice(i, 1);
+                    }
+                }
+
+                for (let i = goldenShields.length - 1; i >= 0; i--) {
+                    const gs = goldenShields[i];
+                    if (playerX < gs.x + ITEM_SIZE && playerX + PLAYER_SIZE > gs.x &&
+                        PLAYER_FIXED_Y - 14 < gs.y + ITEM_SIZE && PLAYER_FIXED_Y + 20 > gs.y) {
+                        goldShieldFrames = GOLD_SHIELD_DURATION_FRAMES;
+                        addScore(12);
+                        goldenShields.splice(i, 1);
+                    }
+                }
+
+                for (let i = powerups.length - 1; i >= 0; i--) {
+                    const p = powerups[i];
+                    if (playerX < p.x + ITEM_SIZE && playerX + PLAYER_SIZE > p.x &&
+                        PLAYER_FIXED_Y - 14 < p.y + ITEM_SIZE && PLAYER_FIXED_Y + 20 > p.y) {
+                        if (p.type === 'star') addScore(50);
+                        else if (p.type === 'bolt') {
+                            slowMotionFrames = SLOW_DURATION_FRAMES;
+                            addScore(3);
+                        }
+                        powerups.splice(i, 1);
+                    }
+                }
+
+                for (let i = mysteries.length - 1; i >= 0; i--) {
+                    const m = mysteries[i];
+                    if (playerX < m.x + ITEM_SIZE && playerX + PLAYER_SIZE > m.x &&
+                        PLAYER_FIXED_Y - 14 < m.y + ITEM_SIZE && PLAYER_FIXED_Y + 20 > m.y) {
+                        const r = Math.random();
+                        if (r < 0.333) {
+                            clearEnemiesOnly();
+                        } else if (r < 0.666) {
+                            addScore(1000);
+                        } else {
+                            goldShieldFrames = GOLD_SHIELD_DURATION_FRAMES;
+                            addScore(15);
+                        }
+                        mysteries.splice(i, 1);
+                    }
+                }
+
+                // ---------- 砖块碰撞 ----------
+                for (let i = bricks.length - 1; i >= 0; i--) {
+                    const b = bricks[i];
+                    if (playerX < b.x + ITEM_SIZE && playerX + PLAYER_SIZE > b.x &&
+                        PLAYER_FIXED_Y - 14 < b.y + ITEM_SIZE && PLAYER_FIXED_Y + 20 > b.y) {
+                        // 金身免疫一切
+                        if (goldShieldFrames > 0) {
+                            bricks.splice(i, 1);
+                            continue;
+                        }
+                        // 铁块即死（无视白盾）
+                        if (b.type === 'iron') {
+                            gameOver = true;
+                            saveHighScore();
+                            break;
+                        }
+                        // ===== 黏块：白盾不能免疫，但白盾不消耗 =====
+                        if (b.type === 'sticky') {
+                            // 无论是否有白盾，都施加减速
+                            stickyDebuffFrames = STICKY_DEBUFF_DURATION;
+                            // 白盾不消耗（什么都不做）
+                            addScore(8);
+                            bricks.splice(i, 1);
+                            continue;
+                        }
+                        // normal / cement：白盾抵挡一次，否则游戏结束
+                        if (shieldActive) {
+                            shieldActive = false;
+                            bricks.splice(i, 1);
+                        } else {
+                            gameOver = true;
+                            saveHighScore();
+                            break;
+                        }
+                    }
+                }
+                updateDynamicDifficulty();
+            }
+
+            function gameLoop() {
+                if (!gameOver) updateGame();
+                draw();
+                requestAnimationFrame(gameLoop);
+            }
+
+            function handleKeyDown(e) {
+                const key = e.key;
+                if (key === 'ArrowLeft' || key === 'ArrowRight' || key.toLowerCase() === 'r') e.preventDefault();
+                if (key === 'ArrowLeft') leftPressed = true;
+                else if (key === 'ArrowRight') rightPressed = true;
+                else if (key.toLowerCase() === 'r') resetGame();
+            }
+
+            function handleKeyUp(e) {
+                const key = e.key;
+                if (key === 'ArrowLeft') { leftPressed = false;
+                    e.preventDefault(); } else if (key === 'ArrowRight') { rightPressed = false;
+                    e.preventDefault(); }
+            }
+
+            function handleBlur() { leftPressed = false;
+                rightPressed = false; }
+
+            function handleMouseMove(e) {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const x = (e.clientX - rect.left) * scaleX;
+                if (x >= 0 && x <= CANVAS_W) {
+                    mouseX = x;
+                    mouseActive = true;
+                } else {
+                    mouseActive = false;
+                }
+            }
+
+            function handleMouseLeave() { mouseActive = false; }
+
+            document.getElementById('resetButton').addEventListener('click', resetGame);
+            window.addEventListener('keydown', handleKeyDown);
+            window.addEventListener('keyup', handleKeyUp);
+            window.addEventListener('blur', handleBlur);
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseleave', handleMouseLeave);
+
+            loadHighScore();
+            resetGame();
+            gameLoop();
+        })();
+    </script>
+</body>
+</html>
